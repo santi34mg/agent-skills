@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Autoloop inbox</title>
+<style>
+:root { color-scheme: light dark; --bg:#fafaf9; --card:#fff; --ink:#1c1b1a; --mute:#6b6864;
+  --line:#dcd9d4; --accent:#2f6f73; --on:#fff; --warn:#8a5a00; --over:#b3261e; --ok:#2e7d32; }
+@media (prefers-color-scheme: dark) { :root { --bg:#191918; --card:#232322; --ink:#eeece8; --mute:#a3a09a;
+  --line:#3d3b38; --accent:#7cc0c4; --on:#12211f; --warn:#e0b050; --over:#ff8a80; --ok:#81c784; } }
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,sans-serif;
+  display:grid; grid-template-columns:minmax(0,1fr) 380px; grid-template-rows:auto minmax(0,1fr); height:100vh; overflow:hidden }
+nav { grid-column:1 / -1; display:flex; gap:4px; padding:10px 24px 0; border-bottom:1px solid var(--line);
+  overflow-x:auto; background:var(--card) }
+nav button { padding:8px 14px; border-bottom:2px solid transparent; white-space:nowrap; display:flex; gap:8px; align-items:center }
+nav button.sel { border-color:var(--accent); color:var(--accent); font-weight:600 }
+main { padding:24px 32px 48px; min-width:0; min-height:0; overflow-y:auto }
+main > * { max-width:836px }
+aside { border-left:1px solid var(--line); background:var(--card); display:flex; flex-direction:column; min-height:0; overflow:hidden }
+h1 { font-size:22px; margin:0 } h2 { font-size:15px; margin:28px 0 12px } h3 { font-size:15px; margin:0; overflow-wrap:anywhere }
+p { margin:2px 0 0 } .mute, small { color:var(--mute) } code { font-size:.92em }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; text-align:left; cursor:pointer }
+button:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+.btn { border:1px solid var(--line); border-radius:6px; padding:5px 12px; background:var(--card); white-space:nowrap }
+.btn.main { background:var(--accent); border-color:var(--accent); color:var(--on) }
+.btn.danger { color:var(--over); border-color:var(--over) }
+.btn:disabled { opacity:.45; cursor:default } .link { color:var(--accent); text-decoration:underline }
+.badge { background:var(--accent); color:var(--on); border-radius:9px; padding:0 7px; font-size:12px; line-height:18px }
+.chip { border:1px solid currentColor; border-radius:9px; padding:0 8px; font-size:12px; line-height:18px; white-space:nowrap }
+.t-Question { color:var(--over) } .t-Decision { color:var(--accent) } .t-Review { color:var(--mute) }
+.row { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap } .end { margin-left:auto }
+.status { padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:var(--card); margin-top:12px }
+.stopped { border-color:var(--over); color:var(--over) }
+.card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:14px }
+.card.answered { border-style:dashed }
+.ctx { white-space:pre-wrap; overflow-wrap:anywhere; margin-top:8px }
+.opts { display:flex; flex-direction:column; gap:6px; margin-top:10px }
+.opt { border:1px solid var(--line); border-radius:6px; padding:6px 10px; display:flex; gap:8px; align-items:baseline }
+.opt.sel { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) }
+.rec { color:var(--accent); font-size:12px; white-space:nowrap }
+.links { margin-top:8px; display:flex; gap:12px; flex-wrap:wrap }
+textarea { width:100%; min-height:64px; resize:vertical; font:inherit; color:inherit; background:var(--bg);
+  border:1px solid var(--line); border-radius:6px; padding:8px 10px; display:block; margin:10px 0 8px }
+.mine { border-left:2px solid var(--line); padding-left:10px; margin-top:10px; white-space:pre-wrap }
+.answer { border-left:2px solid var(--accent); padding-left:10px; margin-top:8px; white-space:pre-wrap; overflow-wrap:anywhere }
+.err { color:var(--over) } .err:empty { display:none }
+.side { padding:16px 18px; border-bottom:1px solid var(--line) } .side h2 { margin:0 0 8px }
+.scroll { overflow-y:auto; flex:1; min-height:0 }
+.note { border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-top:8px }
+.log { list-style:none; padding:0; margin:0 } .log li { padding:6px 0; border-bottom:1px solid var(--line) }
+details summary { cursor:pointer; color:var(--mute); margin:24px 0 8px }
+.empty { color:var(--mute); padding:20px 0 }
+.typetabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:28px 0 14px }
+.typetabs button { padding:8px 14px; border-bottom:2px solid transparent; display:flex; gap:8px; align-items:center }
+.typetabs button.sel { border-color:var(--accent); color:var(--accent); font-weight:600 }
+.typehint { color:var(--mute); margin:0 0 12px }
+.actions { display:flex; justify-content:flex-end; align-items:center; gap:12px; margin-top:4px }
+.gscroll { overflow-x:auto } .graph { position:relative; display:flex; gap:56px; width:max-content; padding:3px }
+.graph svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+path { fill:none; stroke:var(--mute); stroke-width:1.5 }
+.gcol { display:flex; flex-direction:column; gap:16px; width:230px; justify-content:center }
+.gcard { display:block; width:100%; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 12px; overflow-wrap:anywhere }
+.gcard:hover { border-color:var(--mute) } .gcard.resolved { opacity:.6 } .gcard.answered { border-style:dashed }
+.dim { opacity:.25 } .card.flash { box-shadow:0 0 0 2px var(--accent) }
+.deps { margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; align-items:baseline }
+.dep { color:var(--accent); text-decoration:underline } .dep.open { color:var(--over) }
+@media (max-width:900px) { body { display:block; height:auto; overflow:visible } main { overflow:visible } aside { border-left:0; border-top:1px solid var(--line) } main { padding:20px 16px } }
+</style></head><body>
+<nav id="tabs" aria-label="Projects"></nav>
+<main>
+  <h1 id="name"></h1>
+  <div class="status" id="status" role="status"></div>
+  <section id="depsec" hidden><h2>Dependencies</h2><div class="gscroll"><div class="graph" id="graph"></div></div></section>
+  <div class="typetabs" id="typetabs" role="tablist"></div>
+  <p class="typehint" id="typehint"></p>
+  <div id="items"></div>
+  <details id="sentsec"><summary></summary><div id="sent"></div></details>
+  <details id="done"><summary></summary><div id="resolved"></div></details>
+</main>
+<aside>
+  <div class="side">
+    <h2>New tasks or changes of direction</h2>
+    <form id="noteform"><textarea id="note" aria-label="Note for the agent" placeholder="The agent adds it to its backlog on its next pass"></textarea>
+      <div class="row"><button class="btn main">Send</button><p class="err" id="noteerr"></p></div></form>
+    <div id="notes"></div>
+  </div>
+  <div class="side scroll"><h2>Activity</h2><ul class="log" id="log"></ul></div>
+  <div class="side"><button class="btn danger" id="stop"></button> <small id="stopinfo"></small></div>
+</aside>
+<script>
+const $ = id => document.getElementById(id);
+const h = (tag, props, ...kids) => {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false && k !== ''));
+  return el;
+};
+const rich = text => (text || '').split(/`([^`]+)`/).map((t, i) => i % 2 ? h('code', {}, t) : t);
+const safe = u => /^https?:\/\//i.test(u) ? u : null;
+const ago = iso => { if (!iso) return 'never'; const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+let S = null, last = '', online = true, current = decodeURIComponent(location.hash.slice(1));
+const typed = new Map(), picked = new Map(), editing = new Set(), errors = new Map();
+const P = () => S.projects.find(p => p.path === current) || S.projects[0];
+const pending = p => p.items.filter(i => i.state === 'pending').length;
+
+function tabs() {
+  $('tabs').replaceChildren(...S.projects.map(p => {
+    const b = h('button', {className: p.path === P().path ? 'sel' : '', title: p.path}, p.name,
+      pending(p) > 0 && h('span', {className: 'badge'}, pending(p)), p.stop && h('span', {className: 'chip t-Question'}, 'STOP'));
+    b.onclick = () => { current = p.path; location.hash = encodeURIComponent(p.path); render(); };
+    return b;
+  }));
+}
+
+const KINDS = [['Decision', 'Decisions', 'Pick an option. The agent will not continue that task until you answer.'],
+  ['Question', 'Questions', 'The agent needs information only you have. That task waits for your answer.'],
+  ['Review', 'Reviews', 'Things the agent already did or assumed. They block nothing; comment if you want something changed, or send empty to mark them as seen.']];
+let kind = null;
+const PLACEHOLDER = {'Decision': 'Optional comment', 'Question': 'Your answer', 'Review': 'Optional comment (empty = seen)'};
+
+function card(p, i) {
+  const key = p.path + '|' + i.id, answered = i.state === 'answered', open = !answered || editing.has(key);
+  const head = h('div', {className: 'row'}, h('span', {className: 'chip t-' + i.type}, i.type), h('b', {}, i.id),
+    h('h3', {}, i.title), h('small', {className: 'end'}, ago(i.created)));
+  const body = [head, deps(p, i), i.task && h('small', {}, 'Task: ' + i.task), i.context && h('div', {className: 'ctx'}, rich(i.context)),
+    i.links.length > 0 && h('div', {className: 'links'}, i.links.map(u => safe(u) && h('a', {className: 'link', href: u, target: '_blank', rel: 'noreferrer'}, u)))];
+  for (const turn of i.history || []) body.push(h('div', {className: 'mine'}, h('small', {}, 'You answered'),
+    h('div', {}, [turn.answer.choice, turn.answer.text].filter(Boolean).join('\n'))),
+    turn.reply && h('div', {className: 'answer'}, h('small', {}, 'Agent'), h('div', {}, rich(turn.reply))));
+  if (open) {
+    const opts = i.options.map(o => {
+      const b = h('button', {className: 'opt' + (picked.get(key) === o ? ' sel' : '')}, h('span', {}, rich(o)),
+        o === i.recommend && h('span', {className: 'rec'}, 'Recommended'));
+      b.onclick = () => { picked.set(key, picked.get(key) === o ? null : o); render(); };
+      return b;
+    });
+    if (opts.length) body.push(h('div', {className: 'opts'}, opts));
+    const ta = h('textarea', {value: typed.get(key) || '',
+      placeholder: i.type === 'Question' && i.options.length ? 'Optional comment' : PLACEHOLDER[i.type]});
+    ta.dataset.key = key; ta.oninput = () => typed.set(key, ta.value);
+    ta.onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(p, i); } };
+    const sendBtn = h('button', {className: 'btn main', disabled: !online}, 'Send');
+    sendBtn.onclick = () => send(p, i);
+    const cancel = answered && h('button', {className: 'link'}, 'Cancel');
+    if (cancel) cancel.onclick = () => { editing.delete(key); render(); };
+    body.push(ta, h('div', {className: 'actions'}, h('span', {className: 'err'}, errors.get(key) || ''), cancel, sendBtn));
+  } else {
+    const a = i.answer, change = h('button', {className: 'link'}, 'Change answer');
+    change.onclick = () => { editing.add(key); picked.set(key, i.options.includes(a.choice) ? a.choice : null); typed.set(key, a.text); render(); };
+    body.push(h('div', {className: 'mine'}, h('small', {}, 'Your answer'), h('div', {}, [a.choice, a.text].filter(Boolean).join('\n'))),
+      h('div', {className: 'row'}, h('small', {}, i.seen ? 'The agent read it and is applying it' : 'Sent; the agent reads it on its next pass'), !i.seen && change));
+  }
+  if (i.reply) body.push(h('div', {className: 'answer'}, h('small', {}, 'Agent'), h('div', {}, rich(i.reply))));
+  return h('div', {className: 'card' + (answered && !open ? ' answered' : ''), id: 'item-' + i.id}, body);
+}
+
+function resolvedCard(i) {
+  const a = i.answer;
+  return h('div', {className: 'card'}, h('div', {className: 'row'}, h('span', {className: 'chip t-' + i.type}, i.type), h('b', {}, i.id), h('h3', {}, i.title),
+    h('small', {className: 'end'}, 'resolved ' + ago(i.resolved_at))),
+    a && h('div', {className: 'mine'}, [a.choice, a.text].filter(Boolean).join('\n')),
+    i.reply && h('div', {className: 'answer'}, h('small', {}, 'Agent'), h('div', {}, rich(i.reply))));
+}
+
+const STATE = {pending: 'pending', answered: 'answered', resolved: 'resolved'};
+function depNodes(p) {
+  const byId = Object.fromEntries(p.items.map(i => [i.id, i])), on = new Set();
+  const add = id => { if (!byId[id] || byId[id].state === 'resolved' || on.has(id)) return; on.add(id); (byId[id].needs || []).forEach(add); };
+  p.items.filter(i => i.state !== 'resolved').forEach(i => add(i.id));
+  const ids = [...on].filter(id => (byId[id].needs || []).some(n => on.has(n)) || [...on].some(o => (byId[o].needs || []).includes(id)));
+  const level = {}, lv = id => level[id] ??= 1 + Math.max(-1, ...(byId[id].needs || []).filter(n => on.has(n)).map(lv));
+  ids.forEach(lv);
+  return {byId, ids, level};
+}
+function graph(p) {
+  const {byId, ids, level} = depNodes(p);
+  $('depsec').hidden = !ids.length;
+  if (!ids.length) return;
+  const cols = [];
+  for (const id of ids.sort((a, b) => a.localeCompare(b, 'en', {numeric: true}))) (cols[level[id]] ??= []).push(id);
+  $('graph').replaceChildren(...cols.filter(Boolean).map(col => h('div', {className: 'gcol'}, col.map(id => {
+    const i = byId[id], b = h('button', {className: 'gcard ' + i.state},
+      h('div', {className: 'row'}, h('span', {className: 'chip t-' + i.type}, i.type), h('b', {}, id), h('small', {className: 'end'}, STATE[i.state])),
+      h('div', {}, i.title));
+    b.dataset.id = id;
+    b.onclick = () => { if (i.type !== kind) { kind = i.type; render(); } const c = $('item-' + id); if (c) { c.scrollIntoView({behavior: 'smooth', block: 'center'}); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); }
+      else { const box = i.state === 'answered' ? $('sentsec') : $('done'); box.open = true; requestAnimationFrame(() => { const c2 = $('item-' + id); if (c2) c2.scrollIntoView({behavior: 'smooth', block: 'center'}); }); } };
+    b.onmouseenter = () => trace(byId, id); b.onmouseleave = () => trace(byId, null);
+    return b;
+  }))));
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.innerHTML = '<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L7 4L1 7"/></marker></defs>';
+  $('graph').append(svg);
+  for (const to of ids) for (const from of (byId[to].needs || []).filter(n => ids.includes(n))) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('marker-end', 'url(#a)'); path.dataset.from = from; path.dataset.to = to; svg.append(path);
+  }
+  arrows();
+}
+function arrows() {
+  const g = $('graph'); if ($('depsec').hidden) return;
+  const o = g.getBoundingClientRect(), box = id => g.querySelector(`.gcard[data-id="${id}"]`).getBoundingClientRect();
+  for (const p of g.querySelectorAll('path[data-from]')) {
+    const a = box(p.dataset.from), b = box(p.dataset.to);
+    const x1 = a.right - o.left, y1 = a.top + a.height / 2 - o.top, x2 = b.left - o.left - 3, y2 = b.top + b.height / 2 - o.top, m = x2 - 28;
+    p.setAttribute('d', `M${x1} ${y1}H${m - 12}C${m + 8} ${y1} ${m - 8} ${y2} ${m + 12} ${y2}H${x2}`);
+  }
+}
+addEventListener('resize', arrows);
+function trace(byId, id) {
+  const on = new Set([id]), needs = x => byId[x]?.needs || [], down = x => Object.values(byId).filter(i => (i.needs || []).includes(x)).map(i => i.id);
+  const walk = (x, near) => near(x).forEach(y => { if (!on.has(y)) { on.add(y); walk(y, near); } });
+  if (id) { walk(id, needs); walk(id, down); }
+  document.querySelectorAll('.gcard').forEach(el => el.classList.toggle('dim', !!id && !on.has(el.dataset.id)));
+  document.querySelectorAll('#graph path[data-from]').forEach(p => p.classList.toggle('dim', !!id && !(on.has(p.dataset.from) && on.has(p.dataset.to))));
+}
+function deps(p, i) {
+  const byId = Object.fromEntries(p.items.map(x => [x.id, x])), blocks = p.items.filter(x => (x.needs || []).includes(i.id) && x.state !== 'resolved');
+  const link = id => { const x = byId[id], b = h('button', {className: 'dep' + (x && x.state !== 'resolved' ? ' open' : ''), title: x ? `${x.title} (${STATE[x.state]})` : ''}, id);
+    b.onclick = () => { if (x && x.type !== kind) { kind = x.type; render(); } const c = $('item-' + id); if (c) c.scrollIntoView({behavior: 'smooth', block: 'center'}); }; return b; };
+  const needs = (i.needs || []).filter(id => byId[id]?.state !== 'resolved');
+  if (!needs.length && !blocks.length) return null;
+  return h('div', {className: 'deps'}, needs.length > 0 && [h('small', {}, 'Depends on'), needs.map(link)],
+    blocks.length > 0 && [h('small', {}, 'Blocks'), blocks.map(x => link(x.id))]);
+}
+
+function render() {
+  if (!S.projects.length) {
+    $('name').textContent = 'No loops registered'; $('items').replaceChildren(); $('status').textContent = 'Run /autoloop in a project.';
+    return;
+  }
+  const p = P(); current = p.path; document.title = `Inbox · ${p.name}` + (pending(p) ? ` (${pending(p)})` : '');
+  const focus = document.activeElement?.dataset?.key, sel = focus && [document.activeElement.selectionStart, document.activeElement.selectionEnd];
+  tabs(); $('name').textContent = p.name;
+  $('status').className = 'status' + (p.stop ? ' stopped' : '');
+  $('status').replaceChildren(
+    online ? '' : h('div', {className: 'err'}, 'Lost connection to the server. Your text is still here; ask the agent to run `inbox.py open`.'),
+    h('div', {}, p.status ? rich(p.status) : 'The agent has not posted a status yet.'),
+    h('small', {}, `Status ${ago(p.status_at)} · agent checked the inbox ${ago(p.agent_seen_at)}`));
+  const waiting = k => p.items.filter(i => i.type === k && i.state === 'pending').length;
+  if (!kind || !KINDS.some(([k]) => k === kind)) kind = (KINDS.find(([k]) => waiting(k)) || KINDS[0])[0];
+  $('typetabs').replaceChildren(...KINDS.map(([k, label]) => {
+    const b = h('button', {className: k === kind ? 'sel' : '', role: 'tab', ariaSelected: String(k === kind)}, label,
+      waiting(k) > 0 && h('span', {className: 'badge'}, waiting(k)));
+    b.onclick = () => { kind = k; render(); };
+    return b;
+  }));
+  $('typehint').textContent = KINDS.find(([k]) => k === kind)[2];
+  const isEditing = i => editing.has(p.path + '|' + i.id);
+  const open = p.items.filter(i => i.type === kind && (i.state === 'pending' || (i.state === 'answered' && isEditing(i)))).sort((a, b) => b.created.localeCompare(a.created));
+  const sent = p.items.filter(i => i.type === kind && i.state === 'answered' && !isEditing(i)).sort((a, b) => b.created.localeCompare(a.created));
+  graph(p);
+  $('items').replaceChildren(...(open.length ? open.map(i => card(p, i)) : [h('p', {className: 'empty'}, 'Nothing pending here.')]));
+  $('sentsec').hidden = !sent.length; $('sentsec').querySelector('summary').textContent = `Sent, waiting for the agent (${sent.length})`;
+  $('sent').replaceChildren(...sent.map(i => card(p, i)));
+  const done = p.items.filter(i => i.type === kind && i.state === 'resolved').reverse();
+  $('done').hidden = !done.length; $('done').querySelector('summary').textContent = `Resolved (${done.length})`;
+  $('resolved').replaceChildren(...done.map(resolvedCard));
+  $('notes').replaceChildren(...[...p.notes].reverse().slice(0, 10).map(n => h('div', {className: 'note'},
+    h('div', {className: 'ctx'}, n.text), h('small', {}, `${n.id} · ${ago(n.at)} · ${n.seen ? 'read by the agent' : 'unread'}`),
+    n.reply && h('div', {className: 'answer'}, h('small', {}, 'Agent'), h('div', {}, rich(n.reply))))));
+  $('log').replaceChildren(...(p.log.length ? p.log.map(l => h('li', {}, h('small', {}, ago(l.at)), h('div', {}, rich(l.text)),
+    safe(l.link) && h('a', {className: 'link', href: l.link, target: '_blank', rel: 'noreferrer'}, l.link))) : [h('li', {className: 'mute'}, 'No activity yet.')]));
+  $('stop').textContent = p.stop ? 'Resume the loop' : 'Stop the loop (STOP)';
+  $('stop').disabled = !online || (p.stop && p.stop.seen);
+  $('stopinfo').textContent = !p.stop ? '' : p.stop.seen ? 'The agent read the STOP and is wrapping up.' : 'STOP sent; the agent reads it on its next pass.';
+  if (focus) { const el = document.querySelector(`textarea[data-key="${CSS.escape(focus)}"]`); if (el) { el.focus(); el.setSelectionRange(...sel); } }
+}
+
+async function refresh() {
+  try {
+    const r = await fetch('state'); if (!r.ok) throw 0;
+    const text = await r.text(), back = !online; online = true;
+    if (text !== last) { last = text; S = JSON.parse(text); render(); } else if (back) render();
+  } catch { if (online) { online = false; if (S) render(); } }
+}
+async function post(action, body) {
+  try {
+    const r = await fetch(action, {method: 'POST', body: JSON.stringify(body)});
+    const error = (await r.json()).error; await refresh(); return error || null;
+  } catch { return 'Could not reach the server. Your text is still here.'; }
+}
+async function send(p, i) {
+  const key = p.path + '|' + i.id, text = (typed.get(key) || '').trim(), choice = picked.get(key) || '';
+  const error = await post('answer', {project: p.path, id: i.id, choice, text});
+  if (error) { errors.set(key, error); render(); return; }
+  errors.delete(key); typed.delete(key); picked.delete(key); editing.delete(key); render();
+}
+$('noteform').onsubmit = async e => {
+  e.preventDefault(); const text = $('note').value;
+  const error = await post('note', {project: P().path, text});
+  $('noteerr').textContent = error || ''; if (!error) $('note').value = '';
+};
+$('stop').onclick = async () => {
+  const p = P();
+  if (!p.stop && !confirm(`Stop the ${p.name} loop? The agent finishes what it is doing and wraps up.`)) return;
+  await post(p.stop ? 'unstop' : 'stop', {project: p.path});
+};
+addEventListener('hashchange', () => { current = decodeURIComponent(location.hash.slice(1)); if (S) render(); });
+(async function loop() { await refresh(); setTimeout(loop, 1500); })();
+</script></body></html>
