@@ -9,6 +9,7 @@ CLI:                                                agentlog.py --help
 import argparse
 import glob
 import re
+import shutil
 import json
 import os
 import sqlite3
@@ -359,6 +360,42 @@ def cmd_inbox(args):
         print()
 
 
+HOOK_EVENTS = ["UserPromptSubmit", "Stop", "SubagentStop", "PreCompact", "SessionEnd"]
+HOOK_COMMAND = 'python3 "$HOME/.claude/agentlog/agentlog.py" hook'
+
+
+def cmd_init(args):
+    """Crea la base (si falta) y agrega los hooks de Claude Code a settings.json sin duplicarlos."""
+    connect().close()
+    print(f"base: {DB_PATH}")
+    if args.no_hooks:
+        return
+    path = os.path.expanduser(args.settings)
+    settings = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            settings = json.load(f)
+    hooks = settings.setdefault("hooks", {})
+    added = []
+    for ev in HOOK_EVENTS:
+        groups = hooks.setdefault(ev, [])
+        if any("agentlog.py" in h.get("command", "") and " hook" in h.get("command", "")
+               for g in groups for h in g.get("hooks", [])):
+            continue
+        groups.append({"hooks": [{"type": "command", "command": HOOK_COMMAND, "timeout": 30}]})
+        added.append(ev)
+    if added:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if os.path.exists(path):
+            shutil.copy2(path, path + ".bak")
+        with open(path, "w") as f:
+            json.dump(settings, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        print(f"hooks agregados en {path}: {', '.join(added)}")
+    else:
+        print(f"hooks ya instalados en {path}")
+
+
 def cmd_hook(_args):
     try:
         ev = json.load(sys.stdin)
@@ -519,6 +556,10 @@ def main():
         if project:
             sp.add_argument("--project", help="filtrar por directorio (prefijo)")
 
+    sp = sub.add_parser("init", help="crear la base e instalar los hooks de Claude Code")
+    sp.add_argument("--settings", default="~/.claude/settings.json")
+    sp.add_argument("--no-hooks", action="store_true", help="solo crear la base")
+    sp.set_defaults(fn=cmd_init)
     sub.add_parser("hook", help="uso interno: hook de Claude Code").set_defaults(fn=cmd_hook)
     sp = sub.add_parser("ingest-later", help="uso interno: relectura diferida")
     sp.add_argument("paths", nargs="+")
